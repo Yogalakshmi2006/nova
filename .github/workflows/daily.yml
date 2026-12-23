@@ -3,8 +3,8 @@ on:
   workflow_dispatch:
   push:
   schedule:
-    - cron: "17 23 * * *"   # about 4:47 am IST
-    - cron: "47 0 * * *"    # backup, about 6:17 am IST
+    - cron: "17 23 * * *"
+    - cron: "47 0 * * *"
 permissions:
   contents: read
   pages: write
