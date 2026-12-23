@@ -1,0 +1,2 @@
+# One alert per line: YYYY-MM-DD (last day to show) | message
+# 2027-01-15 | Example scholarship closes on 15 January.
