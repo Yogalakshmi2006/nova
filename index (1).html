@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17122e;color:#fff;font:500 16px/1.45 Nunito,system-ui,sans-serif;text-align:center}
+main{max-width:420px;min-height:100vh;margin:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font:700 34px/1 'Baloo 2',cursive;letter-spacing:3px}
+p{margin:0}
+#date,#est{color:#b9b1dc;font-size:14px}
+#warn{color:#ffd978;font-weight:800}
+button{font:800 15px Nunito,system-ui,sans-serif;border:0;cursor:pointer;color:#fff;background:none}
+button:focus-visible{outline:3px solid #ffd978}
+#play{margin:auto;padding:0;width:230px}
+#play svg{width:100%;display:block;animation:float 3.5s ease-in-out infinite}
+.on #play svg{animation-duration:1.2s}
+@keyframes float{50%{transform:translateY(-12px)}}
+.on .mouth{animation:talk .35s ease-in-out infinite alternate;transform-origin:100px 118px}
+@keyframes talk{to{transform:scaleY(.35)}}
+#label{display:inline-block;margin-top:12px;padding:12px 44px;border-radius:99px;background:#fff;color:#17122e;font-size:18px}
+#mins{display:flex;background:#251e48;border-radius:99px;padding:4px}
+#mins button{flex:1;padding:10px;border-radius:99px}
+#mins button[aria-pressed=true]{background:#8b6cf6}
+.card{background:#251e48;border-radius:22px;padding:16px;text-align:left}
+#now{min-height:72px;font-weight:800}
+progress{width:100%;height:6px;accent-color:#8b6cf6}
+.nav{display:flex;justify-content:space-between}
+.nav button{padding:8px 0;color:#c9bbff}
+@media(prefers-reduced-motion:reduce){#play svg,.mouth{animation:none!important}}
+</style></head><body><main>
+<header><h1>NOVA</h1><p id="date">Loading today’s news…</p><p id="warn" role="alert"></p></header>
+<button id="play" disabled>
+<svg viewBox="0 0 200 210" aria-hidden="true">
+<path fill="#fff" d="M100 25C55 25 38 62 38 105V180Q50 198 65 182Q82 166 100 184Q118 200 135 182Q150 166 162 180V105C162 62 145 25 100 25Z"/>
+<path fill="none" stroke="#8b6cf6" stroke-width="10" stroke-linecap="round" d="M38 92C35 -5 165 -5 162 92"/>
+<rect x="24" y="78" width="26" height="46" rx="13" fill="#8b6cf6"/><rect x="150" y="78" width="26" height="46" rx="13" fill="#8b6cf6"/>
+<g fill="#17122e"><ellipse cx="79" cy="92" rx="8" ry="11"/><ellipse cx="121" cy="92" rx="8" ry="11"/><path class="mouth" d="M86 112Q100 138 114 112Z"/></g>
+<g fill="#fff"><circle cx="82" cy="88" r="3"/><circle cx="124" cy="88" r="3"/></g>
+<g fill="#ffb3c8"><ellipse cx="62" cy="112" rx="10" ry="6"/><ellipse cx="138" cy="112" rx="10" ry="6"/></g>
+</svg><span id="label">Play</span></button>
+<div id="mins"></div><p id="est"></p>
+<div class="card"><div id="now" aria-live="polite">Tap the ghost to hear your news.</div>
+<progress id="bar" value="0" max="1" aria-label="Stories heard"></progress>
+<div class="nav"><button id="skip">Next story</button><button id="jump">Next section</button></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), synth=window.speechSynthesis;
+let data, alerts=[], list=[], i=0, run=0, playing=false, mins=5;
+try{mins=+localStorage.mins||5}catch(e){}
+const day=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const words=s=>s.split(/\s+/).length;
+function build(){
+  list=alerts.map(a=>({sec:'Student alerts',title:a,text:''}));
+  let left=mins*150-list.reduce((n,x)=>n+words(x.title),0);
+  const picked=data.sections.map(()=>[]);
+  for(let r=0;r<25&&left>0;r++)data.sections.forEach((s,k)=>{
+    const x=s.items[r]; if(!x||left<=0)return;
+    picked[k].push({...x,sec:s.name}); left-=words(x.title+' '+x.text);
+  });
+  list.push(...picked.flat()); i=0; $('bar').value=0;
+  const total=list.reduce((n,x)=>n+words(x.title+' '+x.text),0);
+  $('est').textContent='About '+Math.max(1,Math.round(total/150))+' minutes today';
+}
+function stop(){run++;playing=false;synth.cancel();document.body.classList.remove('on');$('label').textContent='Play'}
+function speak(){
+  const my=++run; synth.cancel();
+  const x=list[i];$('bar').value=list.length?i/list.length:0; if(!x){stop();i=0;$('now').textContent='That’s your news for today.';return}
+  playing=true;document.body.classList.add('on');$('label').textContent='Pause';
+  $('now').textContent=x.sec+': '+x.title;
+  const parts=(x.title+'. '+x.text).match(/[^.!?]+[.!?]*/g);
+  let p=0;
+  (function next(){
+    if(my!==run)return;
+    if(p>=parts.length){i++;speak();return}
+    const u=new SpeechSynthesisUtterance(parts[p++]);
+    u.lang='en-IN';u.onend=next;u.onerror=next;window.u=u;synth.speak(u);
+  })();
+}
+$('play').onclick=()=>playing?stop():speak();
+$('skip').onclick=()=>{if(list.length){i++;speak()}};
+$('jump').onclick=()=>{if(!list.length)return;const s=list[i]?.sec;while(list[i]&&list[i].sec===s)i++;speak()};
+[5,10,20].forEach(m=>{const b=document.createElement('button');b.textContent=m+' min';b.setAttribute('aria-pressed',m===mins);
+  b.type='button';b.onclick=()=>{mins=m;try{localStorage.mins=m}catch(e){}
+    [...$('mins').children].forEach(c=>c.setAttribute('aria-pressed',c===b));if(data){stop();build()}};
+  $('mins').append(b)});
+(async()=>{
+  try{
+    const q='?t='+Date.now();
+    const r=await fetch('news.json'+q); if(!r.ok)throw 0; data=await r.json();
+    const a=await fetch('alerts.txt'+q);
+    if(a.ok)alerts=(await a.text()).split('\n').map(l=>l.split('|')).filter(p=>p.length>1&&p[0][0]!=='#'&&p[0].trim()>=day(Date.now())).map(p=>p[1].trim());
+    const made=data.made*1000;
+    $('date').textContent='Updated '+new Date(made).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
+    if(day(made)!==day(Date.now()))$('warn').textContent='This is not today’s update. The news below may be old.';
+    if(!synth){$('now').textContent='This browser can’t read aloud. Try Chrome or Safari.';return}
+    build();$('play').disabled=false;
+  }catch(e){$('date').textContent='Couldn’t load the news. Check your internet and reload.'}
+})();
+</script></body></html>
